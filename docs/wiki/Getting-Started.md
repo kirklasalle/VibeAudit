@@ -36,6 +36,7 @@ Installing exposes two console scripts:
 
 | Command | Purpose |
 |---|---|
+| `vibe-audit start [--no-probe] [--out PATH]` | Interactive kickoff wizard: asks `VibeEngineering` vs. `VibeCoding` immediately and generates a Stage 0 Kickoff Brief |
 | `vibe-audit probe [flags]` | Run the read-only headless hardware & compute-tier profiler |
 | `vibe-audit prompt [--out PATH]` | Print or export the bundled 3-mode interactive due-diligence protocol |
 | `vibe-audit doctor` | Run self-diagnostics verifying protocol bundling, CWD binary isolation, DLP redaction & live host probe |

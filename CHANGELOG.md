@@ -4,6 +4,17 @@ All notable changes to **VibeAudit** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and VibeAudit adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] — 2026-12-28
+
+### Added
+- **Immediate Stage 0.0 Opening Gate (`VibeEngineering` vs. `VibeCoding`):**
+  - Every interactive audit session now opens immediately with a single first question letting the user choose between **`VibeEngineering`** *(talk shop like a pro — direct technical Q1–Q4 intake)* and **`VibeCoding`** *(guided plain-English brainstorming, goal translation, jargon-free finding takeaways, and an actionable Build & Fix Scaffold Playbook in Section 10)* while preserving the **100% identical immutable Agnostic audit engine underneath**.
+- **Interactive CLI Kickoff Wizard (`vibe-audit start`):**
+  - Asks `VibeEngineering` vs. `VibeCoding` immediately in the terminal, branches into the matching intake flow, optionally runs the Phase 0 read-only hardware probe (`--no-probe` to skip), and outputs or writes (`--out`) a ready-to-run Stage 0 Kickoff Brief.
+- **Clean Package vs. Schema Version Separation:**
+  - Separated `PACKAGE_VERSION` (`1.1.0`) from hardware profile JSON `SCHEMA_VERSION` (`1.0.0`, 100% backward-compatible).
+- **Automated Regression Tests:** Added end-to-end tests verifying the Stage 0.0 protocol opening gate and both `VibeEngineering` and `VibeCoding` CLI kickoff tracks.
+
 ## [1.0.0] — 2026-12-28
 
 ### Added

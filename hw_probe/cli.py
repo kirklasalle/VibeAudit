@@ -10,10 +10,11 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, TextIO
 
 from .compute_advisor import build_compute_advisory
 from .models import (
+    PACKAGE_VERSION,
     SCHEMA_VERSION,
     as_list,
     run_powershell_json,
@@ -378,11 +379,137 @@ def _run_doctor() -> int:
         checks.append(("live_host_probe", False, str(exc)))
 
     all_ok = all(ok for _, ok, _ in checks)
-    sys.stdout.write(f"VibeAudit Doctor (v{SCHEMA_VERSION})\n")
+    sys.stdout.write(f"VibeAudit Doctor (v{PACKAGE_VERSION}, schema v{SCHEMA_VERSION})\n")
     for name, ok, detail in checks:
         mark = "PASS" if ok else "FAIL"
         sys.stdout.write(f"  [{mark}] {name}: {detail}\n")
     return 0 if all_ok else 1
+
+
+def run_interactive_start(
+    *,
+    run_probe: bool = True,
+    include_peripherals: bool = False,
+    timeout: int = 15,
+    out_path: str | None = None,
+    input_fn: Callable[[str], str] = input,
+    output_stream: TextIO | None = None,
+) -> dict[str, Any]:
+    """Run the immediate Stage 0.0 VibeEngineering vs. VibeCoding opening gate and interactive kickoff wizard."""
+    stream = output_stream if output_stream is not None else sys.stdout
+
+    def ask(prompt: str, default: str = "") -> str:
+        try:
+            raw = input_fn(prompt).strip()
+        except EOFError:
+            return default
+        return raw if raw else default
+
+    stream.write(f"\n=== VibeAudit Interactive Mode (v{PACKAGE_VERSION}) ===\n\n")
+    stream.write("Before we begin, how would you like to work together today?\n")
+    stream.write("  [1] VibeEngineering — Talk shop like a pro (direct technical Mode 1/2/3A/3B intake)\n")
+    stream.write("  [2] VibeCoding      — Guided brainstorm & scaffold (plain-English goal discovery)\n\n")
+    track_ans = ask("Choose track [1/2] (default: 1): ", "1").lower()
+    is_vibecoding = track_ans in {"2", "vibecoding", "coding", "vibe", "scaffold", "brainstorm"}
+    track = "VibeCoding" if is_vibecoding else "VibeEngineering"
+
+    goal = ""
+    acute_target = ""
+
+    if not is_vibecoding:
+        stream.write("\n--- Track A: VibeEngineering (Pro Intake) ---\n")
+        mode_raw = ask("Q1 Audit Mode [1=Full Agnostic, 2=Goal-Factored, 3A=Acute, 3B=Acute+Goal] (default: 1): ", "1")
+        mode = mode_raw.upper() if mode_raw.upper() in {"1", "2", "3A", "3B"} else "1"
+        if mode in {"2", "3B"}:
+            goal = ask("   Project Goal(s) & constraints (leave blank to defer to Stage 1.5): ", "defer goal to Stage 1.5")
+        if mode in {"3A", "3B"}:
+            acute_target = ask("   Acute Target(s) (files, modules, symbols, diff, or dimension): ", "")
+        compute = ask("Q2 Compute Envelope [local / hybrid] (default: hybrid): ", "hybrid").lower()
+        trust = ask("Q3 Trust Posture [untrusted / trusted] (default: untrusted): ", "untrusted").lower()
+        confidentiality = ask("   Confidentiality [private / public] (default: private): ", "private").lower()
+    else:
+        stream.write("\n--- Track B: VibeCoding (Guided Brainstorm & Scaffold) ---\n")
+        vision = ask("1. What are you building (or trying to fix), and what does 'working great' look like? ", "")
+        scope_ans = ask("2. Full project checkup [full] or zoom into one feature/file [spot]? (default: full): ", "full").lower()
+        is_spot = scope_ans.startswith("s") or scope_ans == "3"
+        if is_spot:
+            acute_target = ask("   Which feature, file, or bug should we zoom into? ", "")
+            mode = "3B" if vision else "3A"
+        else:
+            mode = "2" if vision else "1"
+        goal = vision or "Clarify architecture, catch critical bugs/security risks, and produce a clean next-step scaffold"
+
+        where_ans = ask("3. Where should it run? [1=My computer, 2=Free cloud GPU (Colab), 3=Public online] (default: 1): ", "1")
+        compute_map = {"1": "local", "2": "hybrid (local + Colab/Kaggle)", "3": "hybrid (production / public)"}
+        compute = compute_map.get(where_ans, "hybrid")
+
+        own_code = ask("4. Did you write/generate all of this code yourself? [yes/no] (default: no): ", "no").lower()
+        trust = "trusted" if own_code in {"y", "yes"} else "untrusted"
+        priv_ans = ask("5. Keep it private or share publicly? [private/public] (default: private): ", "private").lower()
+        confidentiality = "public" if priv_ans.startswith("pub") else "private"
+
+    probe_md = ""
+    if run_probe:
+        stream.write("\nRunning Phase 0 read-only hardware probe...\n")
+        profile = collect_hardware_profile(
+            include_peripherals=include_peripherals,
+            redact=True,
+            timeout=timeout,
+        )
+        probe_md = render_markdown(profile)
+
+    brief_lines = [
+        f"# VibeAudit Stage 0 Kickoff Brief (v{PACKAGE_VERSION})",
+        "",
+        f"- **Track:** `{track}`",
+        f"- **Audit Mode:** `Mode {mode}`",
+        f"- **Declared Goal:** {goal if goal else 'None (Pure Agnostic Baseline)'}",
+    ]
+    if acute_target:
+        brief_lines.append(f"- **Acute Target (+1-Hop Boundary):** `{acute_target}`")
+    brief_lines.extend(
+        [
+            f"- **Compute Envelope:** `{compute}`",
+            f"- **Trust Posture:** `{trust}`",
+            f"- **Confidentiality:** `{confidentiality}`",
+            "",
+            "## Next Step",
+            "Provide this kickoff brief alongside `prompts/INTERACTIVE_DUE_DILIGENCE_AUDIT.md` "
+            "(or `vibe-audit prompt`) to start **Stage 1** immediately with zero ambiguity.",
+        ]
+    )
+    if is_vibecoding:
+        brief_lines.extend(
+            [
+                "",
+                "## VibeCoding Scaffold Commitment",
+                "- Runs the **exact same immutable Principal-Engineer Agnostic baseline** underneath.",
+                "- Translates every finding into plain English at **Stage 1.5** and **Stage 2**.",
+                "- Delivers an ordered, copy-paste-ready **Build & Fix Scaffold Playbook** in Section 10.",
+            ]
+        )
+    if probe_md:
+        brief_lines.extend(["", "---", "", probe_md.strip()])
+
+    brief_text = "\n".join(brief_lines) + "\n"
+    if out_path:
+        dest = Path(out_path)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(brief_text, encoding="utf-8")
+        stream.write(f"\nSaved kickoff brief to {dest}\n")
+    else:
+        stream.write("\n" + brief_text)
+
+    return {
+        "track": track,
+        "mode": mode,
+        "goal": goal,
+        "acute_target": acute_target,
+        "compute_envelope": compute,
+        "trust": trust,
+        "confidentiality": confidentiality,
+        "brief": brief_text,
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -403,8 +530,21 @@ def vibe_audit_main(argv: list[str] | None = None) -> int:
         prog="vibe-audit",
         description="VibeAudit — standalone 3-mode interactive due-diligence audit suite & hardware profiler.",
     )
-    parser.add_argument("--version", action="version", version=f"VibeAudit v{SCHEMA_VERSION} (schema v{SCHEMA_VERSION})")
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"VibeAudit v{PACKAGE_VERSION} (schema v{SCHEMA_VERSION})",
+    )
     sub = parser.add_subparsers(dest="command")
+
+    p_start = sub.add_parser(
+        "start",
+        help="Interactive kickoff wizard: asks VibeEngineering vs. VibeCoding first and builds a Stage 0 brief.",
+    )
+    p_start.add_argument("--no-probe", action="store_true", help="Skip Phase 0 live hardware probe during kickoff.")
+    p_start.add_argument("--peripherals", action="store_true", help="Include opt-in peripherals in the Phase 0 probe.")
+    p_start.add_argument("--timeout", type=_positive_int, default=15, help="Per-probe subprocess timeout in seconds (>0).")
+    p_start.add_argument("--out", help="Write the generated Stage 0 Kickoff Brief Markdown to a file path.")
 
     p_probe = sub.add_parser("probe", help="Run the read-only headless host hardware & compute-tier probe.")
     _add_probe_arguments(p_probe)
@@ -415,6 +555,14 @@ def vibe_audit_main(argv: list[str] | None = None) -> int:
     sub.add_parser("doctor", help="Run read-only security, redaction, protocol, and host-probe self-diagnostics.")
 
     args = parser.parse_args(argv)
+    if args.command == "start":
+        run_interactive_start(
+            run_probe=not args.no_probe,
+            include_peripherals=args.peripherals,
+            timeout=args.timeout,
+            out_path=args.out,
+        )
+        return 0
     if args.command == "probe":
         return _execute_probe_args(args)
     if args.command == "prompt":

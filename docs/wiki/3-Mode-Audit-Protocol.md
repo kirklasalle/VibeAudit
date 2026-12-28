@@ -22,11 +22,23 @@ VibeAudit's canonical audit protocol ([INTERACTIVE_DUE_DILIGENCE_AUDIT.md](https
   - `GOAL-ACCELERATOR` — structural strength directly advancing the mission.
 - **Segregated Roadmap:** Separates **Goal-Critical Path** from **General Engineering Hygiene**.
 
+## Stage 0.0 — Immediate Opening Gate (`VibeEngineering` vs. `VibeCoding`)
+
+Every interactive audit begins immediately with one first question before reading files or running probes:
+
+- **`VibeEngineering` *(Talk Shop Like a Pro)*:** Direct technical `Q1`–`Q4` intake (Modes `1`/`2`/`3A`/`3B`, compute/GPU/QPU envelopes, trust posture, 1-hop boundaries) with full Principal-Engineer terminology.
+- **`VibeCoding` *(Guided Brainstorm & Scaffold)*:** Friendly, plain-English 3-question discovery that helps clarify your vision, translates it transparently into formal Mode `1`/`2`/`3A`/`3B` criteria, adds plain-English takeaways to every finding, and formats Section 10 as a step-by-step **Build & Fix Scaffold Playbook** — while running the **100% identical Agnostic audit engine underneath**.
+
 ## 4-Stage Interactive Execution Flow
 
 ```text
+Stage 0.0: Immediate Opening Gate (STOP & ASK FIRST)
+  └─ VibeEngineering (Talk Shop Like a Pro) vs. VibeCoding (Guided Brainstorm & Scaffold)
+        │
+        ▼
 Stage 0: Adaptive Intake Gate (STOP & ASK)
-  └─ Q1 Mode (1/2/3A/3B) · Q2 Compute/QPU Envelope · Q3 Trust/Confidentiality/Web · Q4 Extras/Delivery
+  ├─ Track A (VibeEngineering): Q1 Mode (1/2/3A/3B) · Q2 Compute/QPU · Q3 Trust/Privacy · Q4 Extras/Delivery
+  └─ Track B (VibeCoding): Plain-English Vision & Goal · Where It Runs · Safety & Privacy -> Translated to Stage 0
         │
         ▼
 Stage 1: Reconnaissance, Phase 0 Silicon Probe & Deep Multi-Layer Audit

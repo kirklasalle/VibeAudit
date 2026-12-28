@@ -22,6 +22,7 @@ from hw_probe.cli import (  # noqa: E402
     load_audit_protocol,
     main as probe_cli_main,
     render_markdown,
+    run_interactive_start,
     vibe_audit_main,
 )
 from hw_probe.compute_advisor import build_compute_advisory, max_statevector_qubits  # noqa: E402
@@ -391,6 +392,10 @@ class TestVibeAuditCore(unittest.TestCase):
         self.assertIn("gpu: gpu failure", md)
 
         proto = load_audit_protocol()
+        self.assertIn("Stage 0.0", proto)
+        self.assertIn("VibeEngineering", proto)
+        self.assertIn("VibeCoding", proto)
+        self.assertLess(proto.index("Stage 0.0"), proto.index("### Stage 0 —"))
         self.assertIn("Mode 1", proto)
         self.assertIn("Mode 2", proto)
         self.assertIn("Mode 3", proto)
@@ -402,6 +407,42 @@ class TestVibeAuditCore(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertIn("[PASS] cwd_binary_isolation", buf.getvalue())
         self.assertIn("[PASS] dlp_redaction", buf.getvalue())
+
+    def test_interactive_start_vibeengineering_and_vibecoding_tracks(self) -> None:
+        # Track A: VibeEngineering (asks opening gate immediately, then technical Q1-Q3)
+        eng_answers = iter(["1", "2", "Ship public v1.1 safely", "hybrid", "trusted", "public"])
+        eng_out = io.StringIO()
+        eng_res = run_interactive_start(
+            run_probe=False,
+            input_fn=lambda _p: next(eng_answers),
+            output_stream=eng_out,
+        )
+        self.assertEqual(eng_res["track"], "VibeEngineering")
+        self.assertEqual(eng_res["mode"], "2")
+        self.assertEqual(eng_res["goal"], "Ship public v1.1 safely")
+        self.assertEqual(eng_res["trust"], "trusted")
+        self.assertIn("Before we begin, how would you like to work together today?", eng_out.getvalue())
+        self.assertIn("[1] VibeEngineering", eng_out.getvalue())
+        self.assertIn("[2] VibeCoding", eng_out.getvalue())
+
+        # Track B: VibeCoding (plain-English brainstorm + scaffold commitment + --out write)
+        vc_answers = iter(["2", "Build a local AI study app", "spot", "auth.py", "2", "yes", "private"])
+        vc_out = io.StringIO()
+        with tempfile.TemporaryDirectory() as td:
+            out_file = Path(td) / "kickoff.md"
+            vc_res = run_interactive_start(
+                run_probe=False,
+                out_path=str(out_file),
+                input_fn=lambda _p: next(vc_answers),
+                output_stream=vc_out,
+            )
+            written = out_file.read_text(encoding="utf-8")
+        self.assertEqual(vc_res["track"], "VibeCoding")
+        self.assertEqual(vc_res["mode"], "3B")
+        self.assertEqual(vc_res["acute_target"], "auth.py")
+        self.assertEqual(vc_res["trust"], "trusted")
+        self.assertIn("VibeCoding Scaffold Commitment", written)
+        self.assertIn("Build a local AI study app", written)
 
     def test_live_host_smoke_profile_and_markdown(self) -> None:
         profile = collect_hardware_profile(include_peripherals=False, redact=True, timeout=15)

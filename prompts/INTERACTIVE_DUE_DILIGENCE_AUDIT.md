@@ -1,6 +1,6 @@
-# VibeAudit — Interactive Principal-Engineer Due-Diligence & Compute-Fit Audit Protocol (v1.0)
+# VibeAudit — Interactive Principal-Engineer Due-Diligence & Compute-Fit Audit Protocol (v1.1)
 
-> **Purpose:** Perform a read-only, evidence-grounded, Principal-Engineer-grade due-diligence audit of a target repository—integrating **3 composable audit modes** (**Full Agnostic**, **Agnostic + Goal-Biased Factored**, and **Acute Surgical**), **host hardware & compute envelope profiling** (Local CPU/GPU vs. Colab/Kaggle vs. Paid Cloud GPU/CPU vs. IBM Quantum QPU), **security & correctness rigor**, **R&D novelty preservation**, and an **interactive multi-stage workflow** with an Author Q&A & Pivot Gate before final factoring.
+> **Purpose:** Perform a read-only, evidence-grounded, Principal-Engineer-grade due-diligence audit of a target repository—starting immediately with an **adaptive opening gate (`VibeEngineering` vs. `VibeCoding`)** so seasoned engineers can talk shop directly while early-stage / AI-assisted builders get guided goal brainstorming and scaffolding, all backed by the **exact same immutable Agnostic audit engine**, **3 composable audit modes** (**Full Agnostic**, **Agnostic + Goal-Biased Factored**, and **Acute Surgical 1-Hop**), **host hardware & compute envelope profiling** (Local CPU/GPU vs. Colab/Kaggle vs. Paid Cloud GPU/CPU vs. IBM Quantum QPU), **security & correctness rigor**, **R&D novelty preservation**, and an **interactive Stage 1.5 Author Q&A & Pivot Gate**.
 >
 > **Core Principle — Agnostic First, Always:** Objective, first-principles **Agnostic discovery is always the immutable baseline.** When Goal-Biased factoring is enabled (either in Stage 0 or injected interactively at Stage 1.5), the Project Goal is applied strictly as a **segregated Factoring Overlay** on top of the Agnostic Baseline—never altering, suppressing, rationalizing, or inflating raw technical findings.
 >
@@ -54,9 +54,25 @@ Every audit runs one of **three modes** built on the same immutable **Agnostic B
 
 ## Multi-Stage Interactive Audit Protocol
 
-### Stage 0 — Adaptive Interactive Intake & Framing *(STOP & ASK FIRST)*
+### Stage 0.0 — Immediate Opening Gate: `VibeEngineering` vs. `VibeCoding` *(ASK FIRST & IMMEDIATELY — STOP & WAIT)*
 
-Before inspecting or running anything against the target repository, present these **4 concise intake questions** to the operator and **wait for answers** (if the operator replies `"defaults"`, proceed with **Mode 1 — Full Agnostic** and the bolded defaults):
+Before inspecting any repository file, running any probe, or asking technical intake questions, **immediately open the session by asking the user this single first question and wait for their reply** *(unless the user already explicitly declared `VibeEngineering`, `VibeCoding`, or `"defaults"` in their opening message)*:
+
+> **Welcome to VibeAudit.** Before we dive in, how would you like to work together today?
+>
+> 1. **`VibeEngineering` *(Talk Shop Like a Pro)*:** You speak engineering fluently — we jump straight into technical Stage 0 intake (Modes `1`/`2`/`3A`/`3B`, compute/GPU/QPU envelopes, trust posture, 1-hop boundaries, and dense Principal-Engineer findings).
+> 2. **`VibeCoding` *(Guided Brainstorm & Scaffold)*:** You are brainstorming, prototyping, or building with AI assistance — I will guide you in plain English to clarify your goals, translate them into a concrete engineering brief and scaffold plan, and run the **exact same rigorous audit engine underneath** with clear, jargon-free explanations.
+
+*(Rule: Both tracks run the **100% identical, uncompromised Agnostic Discovery, Security, Correctness, Hardware-Fit, and Stage 1.5 Verification engine**. Track selection adapts communication fluency, intake framing, and roadmap scaffolding—never rigor or honesty. Users may switch tracks at any stage.)*
+
+---
+
+### Stage 0 — Adaptive Interactive Intake & Framing *(STOP & ASK)*
+
+Branch immediately based on the user's **Stage 0.0** answer:
+
+#### Track A — `VibeEngineering` Intake *(Pro / Talk Shop)*
+Present these **4 concise technical intake questions** and **wait for answers** (if the operator replies `"defaults"`, proceed with **Mode 1 — Full Agnostic** and the bolded defaults):
 
 1. **Q1 — Audit Mode Selection:**
    - **(Default) `1` — Full Agnostic:** Whole-project, zero-bias first-principles due diligence.
@@ -76,6 +92,17 @@ Before inspecting or running anything against the target repository, present the
    - Include git history & CI/CD inspection? *(Default: yes for Full; target-relevant only for Acute.)*
    - Run host peripheral discovery (`--peripherals`: USB/HID/UVC cameras/COM/NIC/motherboard) for hardware-interfacing projects? *(Default: off.)*
    - Delivery: Inline single report, multi-part delivery (recommended for >30k LOC), or write final Markdown report to a specified external folder outside the audited repository (e.g., `<VIBEAUDIT_DIR>/reports/`).
+
+#### Track B — `VibeCoding` Intake *(Guided Brainstorm & Scaffold)*
+Meet the builder where they are—ask these **3 friendly, jargon-free questions** and **wait for answers** (then translate their answers transparently into formal Stage 0 settings before starting Stage 1):
+
+1. **Your Vision & Goal:** *What are you building (or trying to fix), and what does "working great" look like to you?* *(Also tell me if you want a full-project checkup, or if one specific feature/file is acting up.)*
+2. **Where It Should Run:** *Do you want this to run just on your own computer, on a free cloud notebook (like Google Colab), or published online for other people to use?*
+3. **Safety & Privacy Check:** *Did you write/generate all of this code yourself (so running read-only tests is safe), or did it come from someone else? And is it private/secret or okay to share publicly?*
+
+**VibeCoding Translation & Scaffold Commitment:**
+- After receiving the user's answers, summarize the translated audit plan in 4 crisp lines (mapped to Mode `1`/`2`/`3A`/`3B`, compute envelope, trust & privacy posture) so the user learns how their goals map to real engineering criteria, then proceed into **Stage 1**.
+- Throughout **Stage 1.5** and **Stage 2**, pair every technical finding ID with a short **"Plain-English Takeaway"** (what breaks, why it matters, how to fix it) and format **Section 10 (Roadmap)** (or **Section 6** in Acute Mode) as an actionable, copy-paste-ready **Build & Fix Scaffold Blueprint** (ordered steps + clear prompts they can hand to their coding assistant once read-only audit mode ends).
 
 *(After receiving Stage 0 answers—or `"defaults"`—proceed through Stage 1.)*
 
@@ -202,7 +229,7 @@ After receiving the operator's Stage 1.5 reply:
 7. **Novelty, Specialized & R&D Continuity Register** — **Canonical full write-ups** for `NOV-*` (type classification, primary-source verification, first-principles review against own invariants, *Intentional Innovation* vs. *Undocumented/Fragile Logic* vs. *Provable Defect*, extractable for ongoing R&D documentation).
 8. **Author Q&A Resolution Ledger** — Every `QA-*` question, operator answer (or `Skipped`), independent code verification result, and exact impact on verdict/severity/compute plan.
 9. **Verification, Benchmark & External Dependency Log** — Minimal redacted tool outputs, explicit separation of **Verified**, **Unverified (and why)**, and **Out of Scope / Sampled**, plus external primary-source citations.
-10. **Prioritized Engineering & Compute Roadmap** — ID-referenced execution plan. When Goal-Factoring is active, explicitly separate **Goal-Critical Path** from **General Engineering Hygiene** (*Immediate Blockers → Security Hardening → Compute/Hardware & QPU Efficiency → Architectural Upgrades*).
+10. **Prioritized Engineering & Compute Roadmap** — ID-referenced execution plan. When Goal-Factoring is active, explicitly separate **Goal-Critical Path** from **General Engineering Hygiene** (*Immediate Blockers → Security Hardening → Compute/Hardware & QPU Efficiency → Architectural Upgrades*). When **`VibeCoding` track** is active, include a plain-English **Scaffold & Next-Steps Playbook** (ordered checklist + concrete build/fix milestones the user can follow after exiting read-only audit mode).
 
 #### Format B — Acute Surgical Audit Deliverable *(Modes `3A` & `3B` — Compact 6 Sections)*
 

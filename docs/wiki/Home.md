@@ -6,10 +6,11 @@ Welcome to the **VibeAudit** documentation hub — your reference for the **stan
 
 ## Core Pillars
 
-1. **Agnostic First, Always:** Every audit establishes an immutable, zero-bias engineering baseline before applying any stakeholder goal overlay.
-2. **3 Composable Audit Modes:** Scale effortlessly from full-repository due diligence (**Mode 1** & **Mode 2**) down to 100%-exhaustive **Acute Surgical 1-Hop** investigations (**Mode 3A** / **Mode 3B**).
-3. **Interactive Stage 1.5 Pivot Gate:** Review objective pre-final findings, answer priority-ordered `QA-*` questions, inject/refine goals, or zoom into hot spots *before* final report synthesis.
-4. **Hardened, Zero-Dependency Silicon Profiler (`hw_probe`):** Pure Python ≥3.10 standard library detection of CPU/ISA, true 64-bit GPU VRAM (bypassing Win32's 32-bit WMI 4 GiB cap), NVIDIA SM / AMD ROCm / Apple Silicon, memory bandwidth, storage physics, runtimes, and Local vs. Colab vs. Cloud vs. IBM Quantum QPU placement.
+1. **Immediate `VibeEngineering` vs. `VibeCoding` Opening Gate:** Asks first whether you want to talk shop like a pro (`VibeEngineering`) or brainstorm & scaffold in plain English (`VibeCoding`) — backed by the exact same uncompromised Principal-Engineer audit engine underneath.
+2. **Agnostic First, Always:** Every audit establishes an immutable, zero-bias engineering baseline before applying any stakeholder goal overlay.
+3. **3 Composable Audit Modes:** Scale effortlessly from full-repository due diligence (**Mode 1** & **Mode 2**) down to 100%-exhaustive **Acute Surgical 1-Hop** investigations (**Mode 3A** / **Mode 3B**).
+4. **Interactive Stage 1.5 Pivot Gate:** Review objective pre-final findings, answer priority-ordered `QA-*` questions, inject/refine goals, or zoom into hot spots *before* final report synthesis.
+5. **Hardened, Zero-Dependency Silicon Profiler (`hw_probe`):** Pure Python ≥3.10 standard library detection of CPU/ISA, true 64-bit GPU VRAM (bypassing Win32's 32-bit WMI 4 GiB cap), NVIDIA SM / AMD ROCm / Apple Silicon, memory bandwidth, storage physics, runtimes, and Local vs. Colab vs. Cloud vs. IBM Quantum QPU placement.
 
 ## Quick Navigation
 

@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/kirklasalle/VibeAudit/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/release-v1.0.0-22D3EE?style=flat-square" alt="Release v1.0.0" /></a>
+  <a href="https://github.com/kirklasalle/VibeAudit/releases/tag/v1.1.0"><img src="https://img.shields.io/badge/release-v1.1.0-22D3EE?style=flat-square" alt="Release v1.1.0" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-6366F1?style=flat-square" alt="Apache-2.0 License" /></a>
   <img src="https://img.shields.io/badge/python-%E2%89%A53.10-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+" />
   <img src="https://img.shields.io/badge/dependencies-zero%20stdlib-10B981?style=flat-square" alt="Zero Dependencies" />
@@ -59,6 +59,9 @@ python probe.py --json --out reports/host_profile.json
 ```bash
 pip install -e .
 
+# Launch interactive kickoff (immediately asks: VibeEngineering vs. VibeCoding)
+vibe-audit start
+
 # Run host hardware & compute-tier probe
 vibe-audit probe --markdown
 
@@ -74,13 +77,18 @@ Set `LLAMA_CPP_DIR` if you want `hw_probe` to inspect a non-`PATH` local `llama.
 
 ### 3. Run the 3-Mode Interactive Due-Diligence Audit
 
-Provide `prompts/INTERACTIVE_DUE_DILIGENCE_AUDIT.md` (or output from `vibe-audit prompt`) when auditing a target repository. **Objective Agnostic discovery is always the immutable baseline.**
+Provide `prompts/INTERACTIVE_DUE_DILIGENCE_AUDIT.md` (or output from `vibe-audit prompt` / `vibe-audit start`) when auditing a target repository. **Every interactive session opens immediately with one first question:**
+
+- **`VibeEngineering` *(Talk Shop Like a Pro)*:** Direct technical Stage 0 intake (Modes `1`/`2`/`3A`/`3B`, compute/GPU/QPU envelopes, trust posture, 1-hop boundaries) with Principal-Engineer density.
+- **`VibeCoding` *(Guided Brainstorm & Scaffold)*:** Friendly, plain-English goal discovery and translation into concrete engineering criteria, plain-English takeaways on every finding, and an actionable **Build & Fix Scaffold Playbook** — backed by the **exact same immutable Agnostic audit engine underneath**.
+
+**Objective Agnostic discovery is always the immutable baseline.**
 
 - **Mode 1 — Full Agnostic *(Default)*:** Whole-project, zero-bias first-principles due diligence.
 - **Mode 2 — Full Agnostic + Biased (Goal-Factored):** Completes the immutable Agnostic Baseline first, then applies declared Project Goal(s) as a segregated **Goal-Factoring Overlay** (Dual Verdicts + Verdict Delta, `GOAL-BLOCKER / DEGRADER / NEUTRAL / ACCELERATOR` tags, and *Goal-Critical Path* vs. *General Engineering Hygiene* roadmap).
 - **Mode 3 — Acute Surgical (`3A` Agnostic / `3B` Goal-Factored):** 100%-exhaustive line-by-line deep dive on specific files, modules, symbols, PR diffs, dimensions, or hypotheses plus a mandatory **1-hop boundary map**.
 
-**Interactive Stages:** **Stage 0** (Adaptive Intake) → **Stage 1** (Phase 0 Host Probe + Deep Multi-Layer Audit + R&D Novelty Register) → **Stage 1.5** (Author Q&A & Pivot Gate: Finalize / Inject Goal / Acute Zoom-In) → **Stage 2** (Re-Verification & Full 10-Section or Acute 6-Section Deliverable).
+**Interactive Stages:** **Stage 0.0** (`VibeEngineering` vs. `VibeCoding` Opening Gate) → **Stage 0** (Adaptive Intake) → **Stage 1** (Phase 0 Host Probe + Deep Multi-Layer Audit + R&D Novelty Register) → **Stage 1.5** (Author Q&A & Pivot Gate: Finalize / Inject Goal / Acute Zoom-In) → **Stage 2** (Re-Verification & Full 10-Section or Acute 6-Section Deliverable).
 
 ### 4. Run Tests
 

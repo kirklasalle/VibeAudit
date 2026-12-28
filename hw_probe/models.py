@@ -13,6 +13,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+PACKAGE_VERSION = "1.1.0"
 SCHEMA_VERSION = "1.0.0"
 
 

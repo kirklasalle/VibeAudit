@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vibeaudit"
-version = "1.0.0"
+version = "1.1.0"
 description = "Standalone 3-mode Principal-Engineer due-diligence, security, architecture & compute-fit audit suite with a zero-dependency hardware profiler."
 readme = "README.md"
 license = {text = "Apache-2.0"}
