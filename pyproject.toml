@@ -26,6 +26,14 @@ classifiers = [
     "Topic :: Software Development :: Quality Assurance",
 ]
 
+[project.urls]
+Homepage = "https://github.com/kirklasalle/VibeAudit"
+Repository = "https://github.com/kirklasalle/VibeAudit"
+Documentation = "https://github.com/kirklasalle/VibeAudit/wiki"
+Issues = "https://github.com/kirklasalle/VibeAudit/issues"
+Discussions = "https://github.com/kirklasalle/VibeAudit/discussions"
+Changelog = "https://github.com/kirklasalle/VibeAudit/blob/main/CHANGELOG.md"
+
 [project.scripts]
 vibe-audit = "hw_probe.cli:vibe_audit_main"
 vibe-audit-probe = "hw_probe.cli:main"

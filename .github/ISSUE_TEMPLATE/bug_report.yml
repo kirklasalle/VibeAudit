@@ -1,0 +1,25 @@
+name: Bug Report
+description: Report a defect in hw_probe, the vibe-audit CLI, DLP redaction, or the 3-mode audit protocol.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction Steps & Redacted Output
+      description: Include exact command (`vibe-audit doctor`, `probe.py --json`, etc.). Ensure all outputs are redacted.
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: OS, Python Version & Architecture
+      placeholder: "e.g., Windows 11 x86_64 / Python 3.12.7 (64-bit) or macOS 15 ARM64 / Python 3.13"
+    validations:
+      required: true

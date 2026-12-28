@@ -1,8 +1,24 @@
+<p align="center">
+  <img src="assets/vibeaudit-banner.jpg" alt="VibeAudit — 3-Mode Due-Diligence, Security & Compute-Fit Audit Suite" width="100%" />
+</p>
+
+<p align="center">
+  <a href="https://github.com/kirklasalle/VibeAudit/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/release-v1.0.0-22D3EE?style=flat-square" alt="Release v1.0.0" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-6366F1?style=flat-square" alt="Apache-2.0 License" /></a>
+  <img src="https://img.shields.io/badge/python-%E2%89%A53.10-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+" />
+  <img src="https://img.shields.io/badge/dependencies-zero%20stdlib-10B981?style=flat-square" alt="Zero Dependencies" />
+  <a href="https://github.com/kirklasalle/VibeAudit/wiki"><img src="https://img.shields.io/badge/docs-Wiki-0EA5E9?style=flat-square" alt="Wiki" /></a>
+  <a href="https://github.com/kirklasalle/VibeAudit/discussions"><img src="https://img.shields.io/badge/community-Discussions-8B5CF6?style=flat-square" alt="Discussions" /></a>
+</p>
+
 # VibeAudit
 
 Standalone **3-mode Principal-Engineer due-diligence, security, architecture, and hardware/compute-fit audit suite** — pairing an **interactive multi-stage audit protocol** with a **zero-dependency, hardened headless hardware & compute-tier profiler** (`vibe-audit` / `hw_probe` / `probe.py`).
 
-Licensed under the [Apache License 2.0](LICENSE). See [SECURITY.md](SECURITY.md) for threat model guarantees and vulnerability reporting.
+- **Documentation:** [GitHub Wiki](https://github.com/kirklasalle/VibeAudit/wiki) *(source in [`docs/wiki/`](docs/wiki/))*
+- **Community & Roadmap:** [GitHub Discussions](https://github.com/kirklasalle/VibeAudit/discussions)
+- **Releases & Changelog:** [Releases](https://github.com/kirklasalle/VibeAudit/releases) · [CHANGELOG.md](CHANGELOG.md)
+- **Security & Contributing:** [SECURITY.md](SECURITY.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [Apache-2.0 LICENSE](LICENSE)
 
 ## Layout
 
@@ -13,7 +29,8 @@ Licensed under the [Apache License 2.0](LICENSE). See [SECURITY.md](SECURITY.md)
 | `hw_probe/` | Pure-stdlib Python ≥3.10 hardened detection package (`cli.py`, `models.py`, `redaction.py`, `probes_cpu.py`, `probes_gpu.py`, `probes_memory_storage.py`, `probes_peripherals.py`, `probes_runtimes.py`, `compute_advisor.py`). |
 | `tests/test_hw_probe.py` | Zero-dependency `unittest` suite covering security/CWD-hijack isolation, DLP redaction, CUDA SM decoding, cross-platform parsers, compute advisory math, CLI flags, and live host smoke tests. |
 | `pyproject.toml` | Zero-dependency PEP 621 package bundling `hw_probe` + `prompts/` with `vibe-audit` and `vibe-audit-probe` CLI entrypoints. |
-| `.github/workflows/ci.yml` | Cross-platform CI matrix (`Windows`, `Linux`, `macOS` × Python `3.10`–`3.13`). |
+| `docs/wiki/` | Complete 8-page GitHub Wiki source plus 1-command deploy scripts (`deploy-wiki.ps1`, `deploy-wiki.sh`). |
+| `.github/workflows/` | Cross-platform CI matrix (`Windows`, `Linux`, `macOS` × Python `3.10`–`3.14`) and Wiki sync automation. |
 | `reports/` | Optional output directory for saved reports and probe snapshots (ignored by Git). |
 
 ## Quick Start

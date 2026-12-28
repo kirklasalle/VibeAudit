@@ -1,0 +1,1 @@
+**VibeAudit v1.0.0** · Licensed under [Apache-2.0](https://github.com/kirklasalle/VibeAudit/blob/main/LICENSE) · [Discussions](https://github.com/kirklasalle/VibeAudit/discussions) · [Releases](https://github.com/kirklasalle/VibeAudit/releases) · [Security](https://github.com/kirklasalle/VibeAudit/blob/main/SECURITY.md)

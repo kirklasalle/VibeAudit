@@ -1,0 +1,18 @@
+name: Feature / Probe Enhancement
+description: Suggest a new OS/GPU probe, compute-tier rule, CLI feature, or protocol refinement.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / Use Case
+      description: Describe the workflow gap or target silicon/platform you want VibeAudit to support.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Design
+      description: Note whether it preserves zero third-party runtime dependencies and untrusted-workspace safety.
+    validations:
+      required: true

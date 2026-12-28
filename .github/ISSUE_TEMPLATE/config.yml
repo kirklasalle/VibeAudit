@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: GitHub Discussions (Questions, Ideas & Showcases)
+    url: https://github.com/kirklasalle/VibeAudit/discussions
+    about: Ask questions about audit modes, propose v1.1+ features, or share compute-fit results.
+  - name: Security Vulnerability Disclosure
+    url: https://github.com/kirklasalle/VibeAudit/security/advisories/new
+    about: Report security flaws privately per SECURITY.md instead of opening a public issue.
