@@ -1,18 +1,19 @@
-"""Installed compute, AI, HPC, virtualization & quantum runtime detection (zero heavy imports)."""
+"""Installed compute, AI, HPC, virtualization & quantum runtime detection (hardened, concurrent)."""
 
 from __future__ import annotations
 
+import ctypes
 import importlib.metadata
 import importlib.util
 import os
 import platform
 import re
-import shutil
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
-from .models import run_command_safe
+from .models import run_command_safe, safe_which
 
 _CLI_PROBES: tuple[tuple[str, list[str]], ...] = (
     ("nvcc", ["nvcc", "--version"]),
@@ -58,7 +59,9 @@ _ENV_SIGNAL_KEYS: tuple[str, ...] = (
     "CUDA_HOME",
     "ROCM_PATH",
     "QISKIT_IBM_TOKEN",
+    "QISKIT_IBM_RUNTIME_TOKEN",
     "IBM_QUANTUM_TOKEN",
+    "IBM_CLOUD_API_KEY",
     "HF_HOME",
     "LLAMA_CPP_DIR",
     "VIRTUAL_ENV",
@@ -67,7 +70,7 @@ _ENV_SIGNAL_KEYS: tuple[str, ...] = (
 
 
 def _probe_cli_version(name: str, argv: list[str], timeout: int = 5) -> dict[str, Any]:
-    binary = shutil.which(argv[0])
+    binary = safe_which(argv[0])
     if not binary:
         return {"installed": False, "version": None}
     rc, stdout, stderr = run_command_safe([binary, *argv[1:]], timeout=timeout)
@@ -88,9 +91,9 @@ def _probe_local_llama_runtimes() -> list[dict[str, Any]]:
     cli_bin = "llama-cli.exe" if sys.platform == "win32" else "llama-cli"
     fit_bin = "llama-fit-params.exe" if sys.platform == "win32" else "llama-fit-params"
 
-    has_path_server = bool(shutil.which("llama-server"))
-    has_path_cli = bool(shutil.which("llama-cli"))
-    has_path_fit = bool(shutil.which("llama-fit-params"))
+    has_path_server = bool(safe_which("llama-server"))
+    has_path_cli = bool(safe_which("llama-cli"))
+    has_path_fit = bool(safe_which("llama-fit-params"))
     if has_path_server or has_path_cli or has_path_fit:
         runtimes.append(
             {
@@ -145,16 +148,24 @@ def _probe_python_packages() -> dict[str, str | None]:
     return found
 
 
-def probe_runtimes() -> dict[str, Any]:
+def probe_runtimes(*, timeout: int = 5) -> dict[str, Any]:
     """Detect OS, Python runtime, compilers, containers/WSL, llama.cpp, and AI/Quantum packages."""
     cli_tools: dict[str, dict[str, Any]] = {}
-    for name, argv in _CLI_PROBES:
-        cli_tools[name] = _probe_cli_version(name, argv)
+    per_tool_timeout = max(1, min(timeout, 10))
+    with ThreadPoolExecutor(max_workers=len(_CLI_PROBES)) as pool:
+        futures = {name: pool.submit(_probe_cli_version, name, argv, per_tool_timeout) for name, argv in _CLI_PROBES}
+        for name, _ in _CLI_PROBES:
+            cli_tools[name] = futures[name].result()
 
-    cli_tools["vulkaninfo"] = {"installed": bool(shutil.which("vulkaninfo")), "version": None}
-    cli_tools["wsl"] = {"installed": bool(shutil.which("wsl")), "version": None}
+    cli_tools["vulkaninfo"] = {"installed": bool(safe_which("vulkaninfo")), "version": None}
+    cli_tools["wsl"] = {"installed": bool(safe_which("wsl")), "version": None}
 
     env_presence = {key: bool(os.environ.get(key)) for key in _ENV_SIGNAL_KEYS}
+    try:
+        qiskit_cfg_present = (Path.home() / ".qiskit" / "qiskit-ibm.json").is_file()
+    except RuntimeError:
+        qiskit_cfg_present = False
+    env_presence["qiskit_ibm_config_present"] = qiskit_cfg_present
 
     return {
         "os": {
@@ -166,6 +177,7 @@ def probe_runtimes() -> dict[str, Any]:
         "python": {
             "version": platform.python_version(),
             "implementation": platform.python_implementation(),
+            "pointer_bits": ctypes.sizeof(ctypes.c_void_p) * 8,
             "executable": sys.executable,
             "in_venv": sys.prefix != sys.base_prefix,
         },

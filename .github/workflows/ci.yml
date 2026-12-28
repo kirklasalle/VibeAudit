@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.10", "3.12", "3.13"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@a309ff83f9825b991183ae9b37ef4b10499e048f # v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Run zero-dependency unit & adversarial test suite
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python -m unittest discover -s tests -v
+
+      - name: Verify standalone probe CLI (strict JSON & Markdown)
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          python -c "import json, subprocess, sys; out = subprocess.check_output([sys.executable, 'probe.py', '--json'], text=True); data = json.loads(out); assert data['redacted'] is True; assert data['cpu']['logical_processors'] > 0; assert data['memory']['total_bytes'] > 0"
+          python probe.py --markdown
+
+      - name: Verify installed wheel package & unified vibe-audit CLI
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          python -m pip install --no-deps .
+          vibe-audit --version
+          vibe-audit doctor
+          python -c "import subprocess, tempfile; from pathlib import Path; td = Path(tempfile.mkdtemp()); out = td / 'protocol.md'; subprocess.check_call(['vibe-audit', 'prompt', '--out', str(out)], cwd=str(td)); txt = out.read_text(encoding='utf-8'); assert 'Mode 1' in txt and 'Mode 2' in txt and 'Mode 3' in txt and 'Stage 1.5' in txt"

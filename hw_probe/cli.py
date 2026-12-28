@@ -1,45 +1,105 @@
-"""Headless CLI and Markdown/JSON renderer for hw_probe."""
+"""Headless CLI, Markdown/JSON renderer, protocol loader, and unified vibe-audit entrypoint."""
 
 from __future__ import annotations
 
 import argparse
+import importlib.resources
 import json
+import os
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from .compute_advisor import build_compute_advisory
-from .models import SCHEMA_VERSION, run_powershell_json
+from .models import (
+    SCHEMA_VERSION,
+    as_list,
+    run_powershell_json,
+    safe_str,
+    safe_which,
+    sanitize_sys_path,
+)
 from .probes_cpu import probe_cpu
 from .probes_gpu import probe_gpus
 from .probes_memory_storage import probe_memory, probe_storage
 from .probes_peripherals import probe_peripherals
 from .probes_runtimes import probe_runtimes
-from .redaction import sanitize_profile
+from .redaction import REDACTED_TOKEN, redact_text, sanitize_profile
 
 _WINDOWS_BATCH_CIM_SCRIPT = (
+    "$errs = @(); "
+    "function SafeCim([scriptblock]$sb, [string]$label) { "
+    "try { return @(& $sb) } catch { $script:errs += ($label + ': ' + $_.Exception.Message); return @() } }; "
     "@{ "
-    "processors = @(Get-CimInstance Win32_Processor | "
+    "processors = (SafeCim { Get-CimInstance Win32_Processor -ErrorAction Stop | "
     "Select-Object Name,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed,"
-    "L2CacheSize,L3CacheSize,Architecture,DataWidth); "
-    "computer = (Get-CimInstance Win32_ComputerSystem | "
-    "Select-Object Manufacturer,Model,HypervisorPresent,NumberOfProcessors,NumberOfLogicalProcessors); "
-    "video_controllers = @(Get-CimInstance Win32_VideoController | "
-    "Select-Object Name,AdapterRAM,DriverVersion,VideoProcessor); "
-    "npu_candidates = @(Get-CimInstance Win32_PnPEntity -Filter "
+    "L2CacheSize,L3CacheSize,Architecture,DataWidth } 'Win32_Processor'); "
+    "computer = (SafeCim { Get-CimInstance Win32_ComputerSystem -ErrorAction Stop | "
+    "Select-Object Manufacturer,Model,HypervisorPresent,NumberOfProcessors,NumberOfLogicalProcessors } 'Win32_ComputerSystem'); "
+    "video_controllers = (SafeCim { Get-CimInstance Win32_VideoController -ErrorAction Stop | "
+    "Select-Object Name,AdapterRAM,DriverVersion,VideoProcessor } 'Win32_VideoController'); "
+    "npu_candidates = (SafeCim { Get-CimInstance Win32_PnPEntity -Filter "
     "\"PNPClass='ComputeAccelerator' OR Name LIKE '%NPU%' OR Name LIKE '%Neural%' OR Name LIKE '%AI Boost%' "
-    "OR Name LIKE '%XDNA%' OR Name LIKE '%Movidius%' OR Name LIKE '%Coral%'\" | "
-    "Select-Object Name,PNPClass,Status); "
-    "memory_dimms = @(Get-CimInstance Win32_PhysicalMemory | "
+    "OR Name LIKE '%XDNA%' OR Name LIKE '%Movidius%' OR Name LIKE '%Coral%'\" -ErrorAction Stop | "
+    "Select-Object Name,PNPClass,Status } 'Win32_PnPEntity:NPU'); "
+    "memory_dimms = (SafeCim { Get-CimInstance Win32_PhysicalMemory -ErrorAction Stop | "
     "Select-Object Manufacturer,Capacity,Speed,ConfiguredClockSpeed,MemoryType,SMBIOSMemoryType,"
-    "DeviceLocator,BankLabel,DataWidth,TotalWidth); "
-    "physical_disks = @(Get-CimInstance -Namespace root/Microsoft/Windows/Storage -ClassName MSFT_PhysicalDisk | "
-    "Select-Object FriendlyName,MediaType,BusType,Size,HealthStatus); "
-    "logical_disks = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | "
-    "Select-Object DeviceID,FileSystem,Size,FreeSpace) "
+    "DeviceLocator,BankLabel,DataWidth,TotalWidth } 'Win32_PhysicalMemory'); "
+    "physical_disks = (SafeCim { Get-CimInstance -Namespace root/Microsoft/Windows/Storage -ClassName MSFT_PhysicalDisk "
+    "-ErrorAction Stop | Select-Object FriendlyName,MediaType,BusType,Size,HealthStatus } 'MSFT_PhysicalDisk'); "
+    "logical_disks = (SafeCim { Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' -ErrorAction Stop | "
+    "Select-Object DeviceID,FileSystem,Size,FreeSpace } 'Win32_LogicalDisk'); "
+    "cim_errors = $errs "
     "} | ConvertTo-Json -Depth 4 -Compress"
 )
+
+
+def _positive_int(value: str) -> int:
+    try:
+        ival = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"Expected positive integer, got {value!r}") from exc
+    if ival <= 0:
+        raise argparse.ArgumentTypeError(f"Timeout must be > 0, got {ival}")
+    return ival
+
+
+def load_audit_protocol() -> str:
+    """Load the canonical VibeAudit interactive due-diligence protocol Markdown."""
+    # 1. Installed package resource (wheel / sdist install)
+    try:
+        res = importlib.resources.files("hw_probe._prompts").joinpath("INTERACTIVE_DUE_DILIGENCE_AUDIT.md")
+        if res.is_file():
+            return res.read_text(encoding="utf-8")
+    except (ImportError, FileNotFoundError, ModuleNotFoundError, OSError):
+        pass
+
+    # 2. Standalone git-clone layout fallback
+    repo_prompt = Path(__file__).resolve().parents[1] / "prompts" / "INTERACTIVE_DUE_DILIGENCE_AUDIT.md"
+    if repo_prompt.is_file():
+        return repo_prompt.read_text(encoding="utf-8")
+
+    raise FileNotFoundError("Could not locate INTERACTIVE_DUE_DILIGENCE_AUDIT.md in package resources or prompts/.")
+
+
+def collect_all_errors(profile: dict[str, Any]) -> list[str]:
+    """Aggregate all top-level and nested subsystem probe error messages."""
+    errs: list[str] = []
+    for key in ("errors",):
+        for item in as_list(profile.get(key)):
+            msg = safe_str(item)
+            if msg:
+                errs.append(msg)
+    for section in ("cpu", "gpu", "peripherals"):
+        sub = profile.get(section)
+        if isinstance(sub, dict):
+            for item in as_list(sub.get("errors")):
+                msg = safe_str(item)
+                if msg:
+                    errs.append(f"{section}: {msg}")
+    return errs
 
 
 def collect_hardware_profile(
@@ -49,6 +109,9 @@ def collect_hardware_profile(
     timeout: int = 15,
 ) -> dict[str, Any]:
     """Collect a unified, read-only host hardware, runtime & compute-advisory profile."""
+    if timeout <= 0:
+        raise ValueError(f"timeout must be a positive integer, got {timeout}")
+
     cim_bundle: dict[str, Any] | None = None
     batch_errors: list[str] = []
 
@@ -58,16 +121,20 @@ def collect_hardware_profile(
             batch_errors.append(err)
         if isinstance(data, dict):
             cim_bundle = data
+            for cim_err in as_list(data.get("cim_errors")):
+                msg = safe_str(cim_err)
+                if msg:
+                    batch_errors.append(msg)
 
     profile: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "collected_at_utc": datetime.now(timezone.utc).isoformat(),
         "redacted": redact,
         "cpu": probe_cpu(cim_bundle=cim_bundle, timeout=timeout),
-        "gpu": probe_gpus(cim_bundle=cim_bundle, timeout=min(timeout, 10)),
-        "memory": probe_memory(cim_bundle=cim_bundle),
-        "storage": probe_storage(cim_bundle=cim_bundle),
-        "runtimes": probe_runtimes(),
+        "gpu": probe_gpus(cim_bundle=cim_bundle, timeout=timeout),
+        "memory": probe_memory(cim_bundle=cim_bundle, timeout=timeout),
+        "storage": probe_storage(cim_bundle=cim_bundle, timeout=timeout),
+        "runtimes": probe_runtimes(timeout=timeout),
         "errors": batch_errors,
     }
 
@@ -90,13 +157,15 @@ def render_markdown(profile: dict[str, Any]) -> str:
     qpu = (adv.get("tiers") or {}).get("ibm_quantum_qpu") or {}
     sv = qpu.get("local_classical_statevector_ceiling") or {}
     isa = cpu.get("isa_flags") or {}
+    py_info = rt.get("python") or {}
 
     lines = [
         "# Host Compute & Hardware Envelope Report",
         "",
         f"- **Schema:** `v{profile.get('schema_version')}` | **Collected (UTC):** `{profile.get('collected_at_utc')}`"
         f" | **Redacted:** `{profile.get('redacted')}`",
-        f"- **OS:** `{(rt.get('os') or {}).get('platform')}` | **Python:** `{(rt.get('python') or {}).get('version')}`",
+        f"- **OS:** `{(rt.get('os') or {}).get('platform')}` | **Python:** `{py_info.get('version')}`"
+        f" (`{py_info.get('pointer_bits')}-bit`)",
         "",
         "## CPU & Topology",
         f"- **Model:** {cpu.get('name') or 'Unknown'} (`{cpu.get('architecture')}`)",
@@ -105,16 +174,18 @@ def render_markdown(profile: dict[str, Any]) -> str:
         f"- **Caches:** L2 `{cpu.get('l2_cache_kb')} KB` | L3 `{cpu.get('l3_cache_kb')} KB`"
         f" | **Hypervisor Present:** `{cpu.get('hypervisor_present')}`",
         f"- **ISA Highlights:** `SSE4.2={isa.get('sse4_2')}` | `AVX={isa.get('avx')}`"
-        f" | `AVX2={isa.get('avx2')}` | `AVX-512F={isa.get('avx512f')}`",
+        f" | `AVX2={isa.get('avx2')}` | `AVX-512F={isa.get('avx512f')}`"
+        f" | `NEON={isa.get('arm_neon', isa.get('neon'))}`",
         "",
         "## GPU, Accelerators & Precision Matrix",
     ]
 
     if g_env.get("primary_gpu"):
+        vram_label = "Unified Memory Budget" if g_env.get("unified_memory") else "True VRAM (64-bit)"
         lines.extend(
             [
                 f"- **Primary GPU:** {g_env.get('primary_gpu')} (`{g_env.get('vendor')}`)",
-                f"- **True VRAM (64-bit):** `{g_env.get('vram_total_mib')} MiB` total"
+                f"- **{vram_label}:** `{g_env.get('vram_total_mib')} MiB` total"
                 f" | Safe active budget: `{g_env.get('vram_safe_active_mib')} MiB`"
                 f" (reserve `{g_env.get('wddm_reserve_mib')} MiB`)",
                 f"- **Architecture:** `{g_env.get('architecture')}` (`{g_env.get('sm')}`)"
@@ -123,9 +194,11 @@ def render_markdown(profile: dict[str, Any]) -> str:
                 f" | **BF16:** `{g_env.get('bf16_native')}`"
                 f" | **FP8:** `{g_env.get('fp8_native')}`"
                 f" | **FA2:** `{g_env.get('flash_attention_2')}`"
-                f" | **FA3:** `{g_env.get('flash_attention_3')}`",
+                f" | **FA3:** `{g_env.get('flash_attention_3')}`"
+                f" | **FA4-Capable:** `{g_env.get('flash_attention_4_capable')}`",
                 f"- **WMI 4 GB Cap Bug Detected:** `{gpu.get('wmi_4gb_cap_bug_detected')}`"
                 f" | **Driver Max CUDA:** `{gpu.get('driver_max_cuda')}`"
+                f" | **ROCm:** `{gpu.get('rocm_available')}`"
                 f" | **Vulkan:** `{(gpu.get('vulkan') or {}).get('instance_version')}`",
             ]
         )
@@ -166,15 +239,19 @@ def render_markdown(profile: dict[str, Any]) -> str:
         if v.get("installed")
     ]
     pkgs = rt.get("python_packages") or {}
+    llama_rts = rt.get("local_llama_runtimes") or []
+    llama_summary = ", ".join(f"`{r.get('name')}`" for r in llama_rts) if llama_rts else "None"
+    pkg_summary = ", ".join(f"`{k}=={v}`" for k, v in pkgs.items()) if pkgs else "None"
     lines.extend(
         [
             "",
             "## Runtimes & Toolchains",
             f"- **CLI Tools:** {', '.join(installed_tools) if installed_tools else 'None'}",
-            f"- **Python AI/Quantum/HW Packages:** "
-            f"{', '.join(f'`{k}=={v}`' for k, v in pkgs.items()) if pkgs else 'None'}",
+            f"- **Local llama.cpp Runtimes:** {llama_summary}",
+            f"- **Python AI/Quantum/HW Packages:** {pkg_summary}",
             "",
             "## Compute-Tier & IBM Quantum QPU Ceilings",
+            f"- **Host Classification:** {((adv.get('tiers') or {}).get('local_cpu_gpu') or {}).get('status')}",
             f"- **Local Classical Statevector Ceiling (75% RAM):** "
             f"`{sv.get('ram_complex128_qubits_total_75pct')}` qubits (`complex128`) / "
             f"`{sv.get('ram_complex64_qubits_total_75pct')}` qubits (`complex64`)",
@@ -196,6 +273,7 @@ def render_markdown(profile: dict[str, Any]) -> str:
 
     if "peripherals" in profile:
         per = profile["peripherals"]
+        hid_note = " (truncated)" if per.get("hid_truncated") else ""
         lines.extend(
             [
                 "",
@@ -203,37 +281,153 @@ def render_markdown(profile: dict[str, Any]) -> str:
                 f"- NICs: `{len(per.get('network_adapters') or [])}` | USB Controllers: "
                 f"`{len(per.get('usb_controllers') or [])}` | USB Hubs: `{len(per.get('usb_hubs') or [])}` | "
                 f"Serial/COM: `{len(per.get('serial_ports') or [])}` | Cameras: `{len(per.get('cameras') or [])}` | "
-                f"HID: `{len(per.get('hid_devices') or [])}`",
+                f"HID: `{len(per.get('hid_devices') or [])}`{hid_note}",
             ]
         )
+
+    all_errors = collect_all_errors(profile)
+    if all_errors:
+        lines.extend(["", "## Probe Warnings & Errors"])
+        for err_msg in all_errors:
+            lines.append(f"- {err_msg}")
 
     return "\n".join(lines) + "\n"
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        description="VibeAudit — read-only headless host hardware, accelerator & compute-tier profiler.",
-    )
+def _add_probe_arguments(parser: argparse.ArgumentParser) -> None:
     fmt = parser.add_mutually_exclusive_group()
-    fmt.add_argument("--json", action="store_true", help="Emit JSON output (default).")
+    fmt.add_argument("--json", action="store_true", help="Emit strict RFC 8259 JSON output (default).")
     fmt.add_argument("--markdown", action="store_true", help="Emit audit-ready Markdown summary.")
     parser.add_argument("--out", help="Write output to file path instead of stdout.")
     parser.add_argument("--peripherals", action="store_true", help="Include motherboard/BIOS/NIC/USB/COM/camera/HID.")
-    parser.add_argument("--no-redact", action="store_true", help="Disable default serial/MAC/UUID/home redaction.")
-    parser.add_argument("--timeout", type=int, default=15, help="Per-probe subprocess timeout in seconds.")
+    parser.add_argument("--no-redact", action="store_true", help="Disable default serial/MAC/UUID/home/secret redaction.")
+    parser.add_argument("--timeout", type=_positive_int, default=15, help="Per-probe subprocess timeout in seconds (>0).")
+    parser.add_argument("--strict", action="store_true", help="Exit with code 2 if any subsystem probe reported errors.")
 
-    args = parser.parse_args(argv)
+
+def _execute_probe_args(args: argparse.Namespace) -> int:
     profile = collect_hardware_profile(
         include_peripherals=args.peripherals,
         redact=not args.no_redact,
         timeout=args.timeout,
     )
-
-    output = render_markdown(profile) if args.markdown else json.dumps(profile, indent=2) + "\n"
+    output = render_markdown(profile) if args.markdown else json.dumps(profile, indent=2, allow_nan=False) + "\n"
     if args.out:
         out_path = Path(args.out)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(output, encoding="utf-8")
     else:
         sys.stdout.write(output)
+    if args.strict and collect_all_errors(profile):
+        return 2
+    return 0
+
+
+def _run_doctor() -> int:
+    checks: list[tuple[str, bool, str]] = []
+
+    # 1. Protocol asset availability
+    try:
+        proto = load_audit_protocol()
+        checks.append(("protocol_asset", len(proto) > 1000, f"loaded ({len(proto)} chars)"))
+    except Exception as exc:  # noqa: BLE001
+        checks.append(("protocol_asset", False, str(exc)))
+
+    # 2. CWD binary-hijack resistance self-check in an isolated temp dir
+    hijack_blocked = False
+    with tempfile.TemporaryDirectory() as td:
+        bait = Path(td) / ("__vibeaudit_bait__.bat" if sys.platform == "win32" else "__vibeaudit_bait__")
+        bait.write_text("@echo bait\n", encoding="utf-8")
+        if sys.platform != "win32":
+            bait.chmod(0o755)
+        orig = os.getcwd()
+        try:
+            os.chdir(td)
+            hijack_blocked = safe_which("__vibeaudit_bait__") is None
+        finally:
+            os.chdir(orig)
+    checks.append(("cwd_binary_isolation", hijack_blocked, "safe_which ignores CWD executables"))
+
+    # 3. DLP redaction self-check (multi-line PEM + embedded MAC + hf_ token)
+    pem_sample = "-----BEGIN RSA PRIVATE KEY-----\nSECRET_BODY_LINE\n-----END RSA PRIVATE KEY-----"
+    red_pem = redact_text(pem_sample)
+    red_mac = redact_text("NIC (00:1A:2B:3C:4D:5E) down")
+    red_hf = redact_text("hf_AbCdEfGhIjKlMnOpQrStUvWxYz123456")
+    dlp_ok = (
+        "SECRET_BODY_LINE" not in red_pem
+        and "00:1A:2B:3C:4D:5E" not in red_mac
+        and "hf_AbCdEfGhIjKlMnOpQrStUvWxYz123456" not in red_hf
+        and REDACTED_TOKEN in red_pem
+    )
+    checks.append(("dlp_redaction", dlp_ok, "PEM body, embedded MAC & token scrubbing verified"))
+
+    # 4. Live hardware probe & strict JSON compliance
+    try:
+        prof = collect_hardware_profile(include_peripherals=False, redact=True, timeout=15)
+        json.dumps(prof, allow_nan=False)
+        ptr_bits = (prof.get("runtimes") or {}).get("python", {}).get("pointer_bits")
+        errs = collect_all_errors(prof)
+        checks.append(
+            (
+                "live_host_probe",
+                not errs,
+                f"schema v{prof.get('schema_version')}, Python {ptr_bits}-bit, errors={len(errs)}",
+            )
+        )
+    except Exception as exc:  # noqa: BLE001
+        checks.append(("live_host_probe", False, str(exc)))
+
+    all_ok = all(ok for _, ok, _ in checks)
+    sys.stdout.write(f"VibeAudit Doctor (v{SCHEMA_VERSION})\n")
+    for name, ok, detail in checks:
+        mark = "PASS" if ok else "FAIL"
+        sys.stdout.write(f"  [{mark}] {name}: {detail}\n")
+    return 0 if all_ok else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Direct entrypoint for `probe.py` and `vibe-audit-probe`."""
+    sanitize_sys_path(keep_dirs=(Path(__file__).resolve().parents[1],))
+    parser = argparse.ArgumentParser(
+        description="VibeAudit — read-only headless host hardware, accelerator & compute-tier profiler.",
+    )
+    _add_probe_arguments(parser)
+    args = parser.parse_args(argv)
+    return _execute_probe_args(args)
+
+
+def vibe_audit_main(argv: list[str] | None = None) -> int:
+    """Unified standalone CLI entrypoint for `vibe-audit`."""
+    sanitize_sys_path(keep_dirs=(Path(__file__).resolve().parents[1],))
+    parser = argparse.ArgumentParser(
+        prog="vibe-audit",
+        description="VibeAudit — standalone 3-mode interactive due-diligence audit suite & hardware profiler.",
+    )
+    parser.add_argument("--version", action="version", version=f"VibeAudit v{SCHEMA_VERSION} (schema v{SCHEMA_VERSION})")
+    sub = parser.add_subparsers(dest="command")
+
+    p_probe = sub.add_parser("probe", help="Run the read-only headless host hardware & compute-tier probe.")
+    _add_probe_arguments(p_probe)
+
+    p_prompt = sub.add_parser("prompt", help="Print or export the 3-mode interactive due-diligence audit protocol.")
+    p_prompt.add_argument("--out", help="Write the audit protocol Markdown to a file path instead of stdout.")
+
+    sub.add_parser("doctor", help="Run read-only security, redaction, protocol, and host-probe self-diagnostics.")
+
+    args = parser.parse_args(argv)
+    if args.command == "probe":
+        return _execute_probe_args(args)
+    if args.command == "prompt":
+        text = load_audit_protocol()
+        if args.out:
+            out_path = Path(args.out)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_text(text, encoding="utf-8")
+        else:
+            sys.stdout.write(text)
+        return 0
+    if args.command == "doctor":
+        return _run_doctor()
+
+    parser.print_help()
     return 0

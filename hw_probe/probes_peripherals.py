@@ -2,42 +2,49 @@
 
 from __future__ import annotations
 
-import importlib.util
+import json
 import sys
 from typing import Any
 
-from .models import as_list, run_powershell_json, safe_int, safe_str
+from .models import as_list, run_command_safe, run_powershell_json, safe_import_optional, safe_int, safe_str, safe_which
+
+_MAX_HID_DEVICES = 64
 
 _PERIPHERAL_CIM_SCRIPT = (
+    "$errs = @(); "
+    "function SafeCim([scriptblock]$sb, [string]$label) { "
+    "try { return @(& $sb) } catch { $script:errs += ($label + ': ' + $_.Exception.Message); return @() } }; "
     "@{ "
-    "baseboard = @(Get-CimInstance Win32_BaseBoard | "
-    "Select-Object Manufacturer,Product,Version,SerialNumber); "
-    "bios = @(Get-CimInstance Win32_BIOS | "
-    "Select-Object Manufacturer,SMBIOSBIOSVersion,ReleaseDate,SerialNumber); "
-    "network = @(Get-CimInstance Win32_NetworkAdapter -Filter 'PhysicalAdapter = True' | "
-    "Select-Object Name,AdapterType,Speed,NetConnectionStatus,MACAddress); "
-    "sound = @(Get-CimInstance Win32_SoundDevice | "
-    "Select-Object Name,Manufacturer,Status); "
-    "usb_controllers = @(Get-CimInstance Win32_USBController | "
-    "Select-Object Name,Manufacturer,Status); "
-    "usb_hubs = @(Get-CimInstance Win32_USBHub | "
-    "Select-Object Name,Status); "
-    "ports = @(Get-CimInstance Win32_PnPEntity -Filter \"PNPClass='Ports'\" | "
-    "Select-Object Name,Manufacturer,Status); "
-    "cameras = @(Get-CimInstance Win32_PnPEntity -Filter \"PNPClass='Camera' OR PNPClass='Image'\" | "
-    "Select-Object Name,PNPClass,Manufacturer,Status) "
+    "baseboard = (SafeCim { Get-CimInstance Win32_BaseBoard -ErrorAction Stop | "
+    "Select-Object Manufacturer,Product,Version,SerialNumber } 'Win32_BaseBoard'); "
+    "bios = (SafeCim { Get-CimInstance Win32_BIOS -ErrorAction Stop | "
+    "Select-Object Manufacturer,SMBIOSBIOSVersion,ReleaseDate,SerialNumber } 'Win32_BIOS'); "
+    "network = (SafeCim { Get-CimInstance Win32_NetworkAdapter -Filter 'PhysicalAdapter = True' -ErrorAction Stop | "
+    "Select-Object Name,AdapterType,Speed,NetConnectionStatus,MACAddress } 'Win32_NetworkAdapter'); "
+    "sound = (SafeCim { Get-CimInstance Win32_SoundDevice -ErrorAction Stop | "
+    "Select-Object Name,Manufacturer,Status } 'Win32_SoundDevice'); "
+    "usb_controllers = (SafeCim { Get-CimInstance Win32_USBController -ErrorAction Stop | "
+    "Select-Object Name,Manufacturer,Status } 'Win32_USBController'); "
+    "usb_hubs = (SafeCim { Get-CimInstance Win32_USBHub -ErrorAction Stop | "
+    "Select-Object Name,Status } 'Win32_USBHub'); "
+    "ports = (SafeCim { Get-CimInstance Win32_PnPEntity -Filter \"PNPClass='Ports'\" -ErrorAction Stop | "
+    "Select-Object Name,Manufacturer,Status } 'Win32_PnPEntity:Ports'); "
+    "cameras = (SafeCim { Get-CimInstance Win32_PnPEntity -Filter \"PNPClass='Camera' OR PNPClass='Image'\" -ErrorAction Stop | "
+    "Select-Object Name,PNPClass,Manufacturer,Status } 'Win32_PnPEntity:Camera'); "
+    "cim_errors = $errs "
     "} | ConvertTo-Json -Depth 4 -Compress"
 )
 
 
-def _probe_optional_hid() -> list[dict[str, Any]]:
-    if importlib.util.find_spec("hid") is None:
-        return []
+def _probe_optional_hid() -> tuple[list[dict[str, Any]], bool]:
+    hid = safe_import_optional("hid")
+    if hid is None:
+        return [], False
     out: list[dict[str, Any]] = []
     try:
-        import hid  # type: ignore[import-not-found]
-
-        for dev in hid.enumerate():
+        all_devs = list(hid.enumerate())
+        truncated = len(all_devs) > _MAX_HID_DEVICES
+        for dev in all_devs[:_MAX_HID_DEVICES]:
             out.append(
                 {
                     "vendor_id": f"0x{int(dev.get('vendor_id', 0)):04x}",
@@ -46,9 +53,9 @@ def _probe_optional_hid() -> list[dict[str, Any]]:
                     "manufacturer": safe_str(dev.get("manufacturer_string")),
                 }
             )
+        return out, truncated
     except Exception:  # noqa: BLE001
-        return []
-    return out[:64]
+        return [], False
 
 
 def probe_peripherals(*, timeout: int = 15) -> dict[str, Any]:
@@ -63,6 +70,7 @@ def probe_peripherals(*, timeout: int = 15) -> dict[str, Any]:
         "serial_ports": [],
         "cameras": [],
         "hid_devices": [],
+        "hid_truncated": False,
         "sources": [],
         "errors": [],
     }
@@ -72,6 +80,10 @@ def probe_peripherals(*, timeout: int = 15) -> dict[str, Any]:
         if err:
             result["errors"].append(err)
         bundle = data if isinstance(data, dict) else {}
+        for cim_err in as_list(bundle.get("cim_errors")):
+            msg = safe_str(cim_err)
+            if msg:
+                result["errors"].append(msg)
 
         result["baseboard"] = [
             {
@@ -128,8 +140,34 @@ def probe_peripherals(*, timeout: int = 15) -> dict[str, Any]:
         ]
         if bundle:
             result["sources"].append("cim:peripherals_batch")
+    elif sys.platform.startswith("linux"):
+        lsusb = safe_which("lsusb")
+        if lsusb:
+            rc, out, _ = run_command_safe([lsusb], timeout=min(timeout, 8))
+            if rc == 0 and out.strip():
+                result["usb_hubs"] = [
+                    {"name": line.strip(), "status": "OK"} for line in out.splitlines() if line.strip()
+                ][:64]
+                result["sources"].append("cli:lsusb")
+    elif sys.platform == "darwin":
+        sp = safe_which("system_profiler")
+        if sp:
+            rc, out, _ = run_command_safe([sp, "SPUSBDataType", "-json"], timeout=min(timeout, 8))
+            if rc == 0 and out.strip():
+                try:
+                    usb_data = json.loads(out)
+                    for bus in as_list(usb_data.get("SPUSBDataType") if isinstance(usb_data, dict) else None):
+                        if isinstance(bus, dict):
+                            result["usb_controllers"].append(
+                                {"name": safe_str(bus.get("_name")) or "USB Bus", "status": "OK"}
+                            )
+                    if result["usb_controllers"]:
+                        result["sources"].append("darwin:system_profiler")
+                except json.JSONDecodeError:
+                    pass
 
-    hid_devs = _probe_optional_hid()
+    hid_devs, hid_truncated = _probe_optional_hid()
+    result["hid_truncated"] = hid_truncated
     if hid_devs:
         result["hid_devices"] = hid_devs
         result["sources"].append("hidapi")

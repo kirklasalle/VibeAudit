@@ -5,16 +5,40 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "vibeaudit"
 version = "1.0.0"
-description = "Principal-Engineer due-diligence, security, architecture & compute-fit audit suite with a zero-dependency hardware profiler."
+description = "Standalone 3-mode Principal-Engineer due-diligence, security, architecture & compute-fit audit suite with a zero-dependency hardware profiler."
 readme = "README.md"
+license = {text = "Apache-2.0"}
 requires-python = ">=3.10"
 dependencies = []
+keywords = ["audit", "due-diligence", "security", "hardware-probe", "compute-fit", "quantum"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+    "Topic :: Software Development :: Quality Assurance",
+]
 
 [project.scripts]
+vibe-audit = "hw_probe.cli:vibe_audit_main"
 vibe-audit-probe = "hw_probe.cli:main"
 
 [tool.setuptools]
-packages = ["hw_probe"]
+packages = ["hw_probe", "hw_probe._prompts"]
+
+[tool.setuptools.package-dir]
+"hw_probe" = "hw_probe"
+"hw_probe._prompts" = "prompts"
+
+[tool.setuptools.package-data]
+"hw_probe._prompts" = ["*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

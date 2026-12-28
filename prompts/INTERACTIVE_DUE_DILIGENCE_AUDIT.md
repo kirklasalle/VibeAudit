@@ -4,7 +4,7 @@
 >
 > **Core Principle — Agnostic First, Always:** Objective, first-principles **Agnostic discovery is always the immutable baseline.** When Goal-Biased factoring is enabled (either in Stage 0 or injected interactively at Stage 1.5), the Project Goal is applied strictly as a **segregated Factoring Overlay** on top of the Agnostic Baseline—never altering, suppressing, rationalizing, or inflating raw technical findings.
 >
-> **Host Compute Profiling:** Backed by VibeAudit's zero-dependency headless hardware & compute-tier profiler (`probe.py` / `vibe-audit-probe`).
+> **Host Compute Profiling:** Backed by VibeAudit's zero-dependency headless hardware & compute-tier profiler (`vibe-audit probe` / `probe.py`).
 
 ---
 
@@ -85,9 +85,9 @@ Before inspecting or running anything against the target repository, present the
 
 #### Phase 0: Host Compute Envelope & Audit Provenance
 1. Run the headless host probe (read-only; skip and mark `N/A (non-compute acute scope)` in Acute Mode if irrelevant):
-   - Standard compute probe: `python <VIBEAUDIT_DIR>/probe.py --json` (or `vibe-audit-probe --json` if installed)
-   - With physical devices/cameras/serial/USB (if requested in Q4): `python <VIBEAUDIT_DIR>/probe.py --json --peripherals` (or `vibe-audit-probe --json --peripherals`)
-   - Fallback (if `probe.py` is unavailable): use OS-native read-only probes (`nvidia-smi`, DXGI/CIM on Windows, `lscpu`/`free`/`lsblk`/`rocm-smi` on Linux, `sysctl` on macOS).
+   - Standard compute probe: `vibe-audit probe --json` (or `python <VIBEAUDIT_DIR>/probe.py --json`)
+   - With physical devices/cameras/serial/USB (if requested in Q4): `vibe-audit probe --json --peripherals` (or `python <VIBEAUDIT_DIR>/probe.py --json --peripherals`)
+   - **Untrusted-Workspace Isolation:** VibeAudit's profiler strips `cwd` from binary/`sys.path` resolution and executes child probes inside an isolated temp directory. When running OS-native fallback commands (`nvidia-smi`, `lscpu`, `sysctl`, `lsblk`, `rocm-smi`) on an **Untrusted** repository, always invoke them from a working directory **outside** the target repository with absolute system binary paths.
 2. Capture **exact silicon capabilities**:
    - CPU model, physical/logical cores, topology, L2/L3 cache, ISA/SIMD flags (`AVX2`, `AVX-512`, `NEON`, `SVE`), hypervisor/virtualization status.
    - True **64-bit** GPU VRAM (DXGI/NVML—never trust 32-bit WMI `AdapterRAM`), live free VRAM, CUDA compute capability (`sm_XX`), Tensor Core & precision matrix (`FP16`, `BF16`, `TF32`, `FP8`, `FP4`, FlashAttention-2/3), PCIe Gen × width, TDP, driver/CUDA ceiling, Vulkan/OpenCL, and NPU/compute-accelerator presence.
@@ -120,7 +120,7 @@ Apply only the lenses relevant to the discovered stack and selected mode (mark i
    - **`[KNOWN]`:** Cataloged CVE or standard single-class CWE/OWASP defect:
      - Authn/Authz (including **IDOR/BOLA**), privilege boundaries, **SSRF**, **CORS/CSRF**, **TLS verification bypass**.
      - Injection (SQL, shell/command, path traversal, deserialization/`pickle`/`torch.load`, prompt/tool injection), cryptographic misuse, memory corruption, secret/credential hygiene (including git history if scoped).
-     - Supply-chain/lockfile pinning, **CI/CD security** (GitHub Actions script injection, `pull_request_target`, unpinned actions, artifact poisoning), container/IaC misconfigurations (root execution, exposed ports).
+     - Supply-chain/lockfile pinning & SCA verification (check lockfiles with `osv-scanner`, `pip-audit`, `cargo-audit`, or `npm audit` when available under Trusted/offline rules), **CI/CD security** (GitHub Actions script injection, `pull_request_target`, unpinned actions, artifact poisoning), container/IaC misconfigurations (root execution, exposed ports).
      - Privacy/PII in logs & license compatibility (**strictly grounded in actual `LICENSE`/SPDX files; flag ambiguities for legal counsel**—never give definitive legal advice).
    - **`[EMERGENT/UNKNOWN]`:** Trace untrusted inputs from **`Source → Trust Boundary → Privileged Sink`** to uncover:
      - Chained/compound vulnerabilities (multiple low-severity flaws combining into critical impact).
