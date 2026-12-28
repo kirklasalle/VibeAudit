@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vibeaudit"
+version = "1.0.0"
+description = "Principal-Engineer due-diligence, security, architecture & compute-fit audit suite with a zero-dependency hardware profiler."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+vibe-audit-probe = "hw_probe.cli:main"
+
+[tool.setuptools]
+packages = ["hw_probe"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
